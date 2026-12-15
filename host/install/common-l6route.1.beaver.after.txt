@@ -1,0 +1,8 @@
+#!/bin/sh
+
+echo "unixtime: $(date +%s)  $(date) | beaver hooks | start"
+/usr/local/etc/beaver/hook
+echo "unixtime: $(date +%s)  $(date) | beaver hooks | done"
+
+service beaverd stop > /dev/null || echo "beaverd is not running"
+service beaverd start

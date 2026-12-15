@@ -1,0 +1,16 @@
+#!/bin/sh
+
+sysrc l6_tincd_enable="${L6_TINCD_ENABLE:-YES}" # actual enabling/disabling of tincd is inside the hook, it's based on this global setting
+sysrc tincd_cfg="tap-l6"
+
+## tinc.tap-l6 log
+touch /var/log/tinc.tap-l6.log
+chmod 660 /var/log/tinc.tap-l6.log
+##
+
+
+# echo "Restarting tincd..." >&2
+# (service tincd stop > /dev/null || echo "tincd is not running") &
+# service tincd stop > /dev/null || echo "tincd is not running"
+# sleep 1
+# service tincd start

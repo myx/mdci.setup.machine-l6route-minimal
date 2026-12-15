@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+
+CMP="$HOME/.beaver-compare"
+echo "Using: $CMP as target"
+echo "Previous compare point will be overwritten!"
+echo ">>>>>>>>>> Press CRTL+C or ENTER <<<<<<<<<<" ; read
+
+mkdir -p "$CMP/namedb" "$CMP/nginx/sites" "$CMP/nginx/maps" "$CMP/tinc"
+
+rsync -razv --delete "/usr/local/etc/namedb/" "$CMP/namedb/"
+rsync -razv --delete "/usr/local/etc/nginx/sites/" "$CMP/nginx/sites/"
+rsync -razv --delete "/usr/local/etc/nginx/maps/" "$CMP/nginx/maps/"
+rsync -razv --delete "/usr/local/etc/tinc/" "$CMP/tinc/"
+
+rsync -razv --delete "/usr/local/etc/dhcpd.hosts" "$CMP/dhcpd.hosts"
+rsync -razv --delete "/usr/local/etc/ipfw-beaver.sh" "$CMP/ipfw-beaver.sh"
+rsync -razv --delete "/etc/hosts" "$CMP/hosts"

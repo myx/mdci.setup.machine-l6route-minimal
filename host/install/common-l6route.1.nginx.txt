@@ -1,0 +1,19 @@
+#!/bin/sh
+
+sysrc nginx_enable="${L6_NGINX_ENABLE:-YES}"
+
+NGINX_PATH="${MDCI_FILES_PATH}/nginx"
+NGINX_MAPS_PATH="${MDCI_FILES_PATH}/nginx/maps"
+
+rsync -rltOoDv --exclude=README.md --exclude=maps --chmod=ug=r,o= --chown=root:wheel "${NGINX_PATH}/" "/usr/local/etc/nginx/"
+
+mkdir -p /usr/local/etc/nginx/features/
+
+mkdir -p /usr/local/etc/nginx/maps/
+if [ ! -s /usr/local/etc/nginx/maps/beaver_xff_map.conf ]; then
+	cp -f "${NGINX_MAPS_PATH}/beaver_xff_map.conf" /usr/local/etc/nginx/maps/beaver_xff_map.conf
+fi
+
+touch /usr/local/etc/nginx/nginx-http-custom.conf
+
+mkdir -p /var/log/nginx/

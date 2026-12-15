@@ -1,0 +1,13 @@
+#!/bin/sh
+## script to upgrade beaver and restart it
+
+yarn cache clean
+yarn global add git+https://github.com/vlapan/beaver-node.git
+yarn global upgrade
+
+mkdir -p /usr/local/etc/beaver/
+rm -rf /tmp/beaver*
+chmod 500 /usr/local/etc/rc.d/beaverd
+
+service beaverd stop > /dev/null || echo "beaverd is not running"
+service beaverd start

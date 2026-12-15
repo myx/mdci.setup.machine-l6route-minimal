@@ -1,0 +1,21 @@
+#!/bin/sh
+
+echo "Setting ntpd.conf..." >&2
+sysrc ntpd_enable="${L6_NTPD_ENABLE:-YES}"
+sysrc ntpd_config="/usr/local/etc/ntp.conf"
+
+NTPD_PATH="${MDCI_FILES_PATH}/ntpd"
+
+if [ -s "${NTPD_PATH}/ntp.conf" ]; then
+	cp -f "${NTPD_PATH}/ntp.conf" /usr/local/etc/ntp.conf
+	chown root:wheel /usr/local/etc/ntp.conf
+	chmod ugo=r /usr/local/etc/ntp.conf
+fi
+
+if [ "${L6_NTPD_ENABLE:-YES}" = "YES" ]; then
+	service ntpd restart
+else
+	if service ntpd status; then
+		service ntpd stop || true
+	fi
+fi

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+
+CMP="$HOME/.beaver-compare"
+echo "Using: $CMP as source"
+echo "Current system configuration will be overwritten!"
+echo ">>>>>>>>>>>>> Press CRTL+C or ENTER <<<<<<<<<<<<<" ; read
+
+rsync -razv --delete "$CMP/namedb/" "/usr/local/etc/namedb/"
+rsync -razv --delete "$CMP/nginx/sites/" "/usr/local/etc/nginx/sites/"
+rsync -razv --delete "$CMP/nginx/maps/" "/usr/local/etc/nginx/maps/"
+rsync -razv --delete "$CMP/tinc/" "/usr/local/etc/tinc/"
+
+rsync -razv --delete "$CMP/dhcpd.hosts" "/usr/local/etc/dhcpd.hosts"
+rsync -razv --delete "$CMP/ipfw-beaver.sh" "/usr/local/etc/ipfw-beaver.sh"
+rsync -razv --delete "$CMP/hosts" "/etc/hosts"

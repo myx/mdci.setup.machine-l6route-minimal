@@ -1,0 +1,3 @@
+#!/bin/sh
+
+touch /usr/local/etc/beaver/git-static/git-static.json

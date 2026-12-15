@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+
+CMP="$HOME/.beaver-compare"
+echo "Using: $CMP"
+DO="\
+    --recursive \
+    --side-by-side \
+    --width="$(tput cols)" \
+    --ignore-space-change \
+    --ignore-blank-lines \
+    --ignore-all-space \
+    --suppress-common-lines \
+    --minimal \
+    --exclude='cert' \
+    --exclude='beaver-ssl' \
+"
+
+echo
+
+diff $DO --exclude='*.mkeys.jnl' --ignore-matching-lines=';serial' --ignore-matching-lines='; Exported' "$CMP/namedb" "/usr/local/etc/namedb"
+
+diff $DO "$CMP/nginx/sites" "/usr/local/etc/nginx/sites"
+diff $DO "$CMP/nginx/maps" "/usr/local/etc/nginx/maps"
+diff $DO "$CMP/tinc" "/usr/local/etc/tinc"
+
+diff $DO "$CMP/dhcpd.hosts" "/usr/local/etc/dhcpd.hosts"
+diff $DO "$CMP/ipfw-beaver.sh" "/usr/local/etc/ipfw-beaver.sh"
+diff $DO "$CMP/hosts" "/etc/hosts"
+
+echo

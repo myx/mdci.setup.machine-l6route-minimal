@@ -1,0 +1,37 @@
+Name: setup.machine-l6route-minimal
+Requires: \
+	standard/setup.feature-myx.common \
+	standard/setup.feature-tincd \
+	standard/setup.feature-monit \
+
+Provides: \
+	standard/setup.machine-l6route-minimal \
+	\
+	image-install:context-variable:OS_PACKAGES:insert:pam_helper \
+	image-install:context-variable:OS_PACKAGES:insert:nginx \
+	\
+	image-install:context-variable:TINCD_NETWORK_NAME:define:tap-l6 \
+	\
+	image-install:exec-update-before:host/install/common-l6route.0.prepare.txt \
+	image-install:exec-update-before:host/install/common-l6route.1.ntpd.txt \
+	image-install:exec-update-before:host/install/common-l6route.1.nginx.txt \
+	image-install:exec-update-before:host/install/common-l6route.1.tincd.txt \
+	image-install:exec-update-after:host/install/common-l6route.1.tincd.after.txt \
+	image-install:exec-update-before:host/install/common-l6route.1.beaver.txt \
+	image-install:exec-update-after:host/install/common-l6route.1.beaver.after.txt \
+	\
+	image-prepare:sync-source-files:*:data/ntpd:ntpd \
+	image-install:deploy-sync-files:ntpd:/usr/local/mdci-files/ntpd \
+	\
+	image-prepare:sync-source-files:**:data/nginx:nginx \
+	image-install:deploy-sync-files:nginx:/usr/local/mdci-files/nginx \
+	\
+	image-prepare:sync-source-files:*:data/beaver:beaver \
+	image-install:deploy-sync-files:beaver:/usr/local/mdci-files/beaver \
+	\
+	image-install:context-variable:MDCI_SERVICE_NAME:define:l6route \
+
+Keywords: \
+	l6route \
+	l6route-minimal \
+	deploy.l6 \

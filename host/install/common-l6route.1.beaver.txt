@@ -1,0 +1,112 @@
+#!/bin/sh
+
+sysrc beaverd_enable="${L6_BEAVERD_ENABLE:-YES}"
+
+BEAVER_PATH="${MDCI_FILES_PATH}/beaver"
+
+mkdir -p /usr/local/etc/beaver
+
+
+## cleanup and etc
+# A leftover tmpfs work directory from beaver-apply-configuration can still be
+# mounted here if an earlier run did not exit cleanly. A blind rm -rf fails on
+# it with "Device busy" and aborts this whole fragment. Unmount first.
+for stale in /tmp/beaver*; do
+	[ -e "$stale" ] || continue
+	mount | grep -q " on $stale " && umount -f "$stale"
+	rm -rf "$stale"
+done
+chmod -R g+w /usr/local/etc/beaver # ??????????????????????????
+## /cleanup and etc
+
+
+## BOBOT user
+myx.common lib/installUser "bobot" "Beaver Robot"
+pw usermod bobot -s /sbin/nologin
+
+if [ "$BOBOT_AUTH" ]; then
+	echo "bobot:$BOBOT_AUTH" > /usr/local/etc/beaver/bobot.auth
+elif [ -f "${BEAVER_PATH}/bobot.auth" ]; then
+	cp "${BEAVER_PATH}/bobot.auth" /usr/local/etc/beaver/bobot.auth
+	BOBOT_AUTH="$(cut -d':' -f2 /usr/local/etc/beaver/bobot.auth)"
+fi
+if [ -f "/usr/local/etc/beaver/bobot.auth" ]; then
+	chmod 400 /usr/local/etc/beaver/bobot.auth
+	echo "$BOBOT_AUTH" | /usr/sbin/pw usermod bobot -h 0
+fi
+## /BOBOT user
+
+
+## Node.js installation
+# A stale --global http.sslCAInfo in root's own ~/.gitconfig (set by hand before
+# the fleet3->mdci cert-bundle rename) shadows the correct --system value and
+# breaks every git fetch below with "error adding trust anchors from file:
+# .../fleet3-custom-certs.pem" once that file is gone or renamed. Drop it so git
+# falls back to --system, kept current by fleet3-install-trust/fleet3-update-ca-certificates.
+git config --global --unset http.sslCAInfo 2>/dev/null || true
+
+myx.common install/ensure/utilNodeYarnGit
+# yarn cache clean
+yarn global add git+https://github.com/vlapan/beaver-node.git # git+https://github.com/myx/clean-yaumnrc.git
+yarn global upgrade
+## /Node.js installation
+
+
+## initial certs
+rm -f /usr/local/etc/beaver/root-ca.crt
+if [ -f "${BEAVER_PATH}/root-ca.crt" ]; then
+	cp -f "${BEAVER_PATH}/root-ca.crt" /usr/local/etc/beaver/root-ca.crt
+fi
+
+rm -f /usr/local/etc/beaver/ssl.crt
+if [ -f "${BEAVER_PATH}/ssl.crt" ]; then
+	cp -f "${BEAVER_PATH}/ssl.crt" /usr/local/etc/beaver/ssl.crt
+fi
+
+rm -f /usr/local/etc/beaver/ssl.key
+if [ -f "${BEAVER_PATH}/ssl.key" ]; then
+	cp -f "${BEAVER_PATH}/ssl.key" /usr/local/etc/beaver/ssl.key
+fi
+## /initial certs
+
+
+## conf.d
+mkdir -p /usr/local/etc/beaver/conf.d/
+if [ -d "${BEAVER_PATH}/conf.d" ]; then
+	rsync -rltOoDv --delete "${BEAVER_PATH}/conf.d/" "/usr/local/etc/beaver/conf.d/"
+	chown root:wheel /usr/local/etc/beaver/conf.d/*
+	chmod 644 /usr/local/etc/beaver/conf.d/*
+fi
+## /conf.d
+
+
+## main hook
+rm -f /usr/local/etc/beaver/hook
+if [ -s "${BEAVER_PATH}/hook" ]; then
+	cp -f "${BEAVER_PATH}/hook" /usr/local/etc/beaver/hook
+	chmod 500 /usr/local/etc/beaver/hook
+fi
+## /main hook
+
+
+## hook.d
+mkdir -p /usr/local/etc/beaver/hook.d
+if [ -d "${BEAVER_PATH}/hook.d" ]; then
+	rsync -rltOoDv --delete "${BEAVER_PATH}/hook.d/" "/usr/local/etc/beaver/hook.d/"
+	chown root:wheel /usr/local/etc/beaver/hook.d/*
+	chmod 555 /usr/local/etc/beaver/hook.d/*
+fi
+## /hook.d
+
+
+## acme hooks
+mkdir -p /usr/local/etc/beaver/acme/
+rm -f /usr/local/etc/beaver/acme/hook
+cp -f "${BEAVER_PATH}/acme/hook" /usr/local/etc/beaver/acme/hook
+chmod 500 /usr/local/etc/beaver/acme/hook
+
+rm -f /usr/local/etc/beaver/acme/hook-publish-*
+cp -f "${BEAVER_PATH}/acme/hook-publish-nginx" /usr/local/etc/beaver/acme/hook-publish-nginx
+cp -f "${BEAVER_PATH}/acme/hook-publish-named" /usr/local/etc/beaver/acme/hook-publish-named
+chmod 500 /usr/local/etc/beaver/acme/hook-publish-*
+## /acme hooks

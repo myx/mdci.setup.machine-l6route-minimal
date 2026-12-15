@@ -1,0 +1,32 @@
+#!/bin/sh
+
+set -ex
+
+# --copy-ssl-certs-from="/usr/local/etc/beaver/cert"
+
+# Self-heal: a prior run that did not exit cleanly (killed, disconnected, etc.)
+# can leave its tmpfs work directory mounted and busy. Clear any such leftover
+# before starting, so this run does not inherit a stale "Device busy" state.
+for stale in /tmp/beaver-apply-*; do
+	[ -d "$stale" ] || continue
+	if mount | grep -q " on $stale "; then
+		umount -f "$stale" || echo "beaver-apply-configuration: WARNING: could not clear stale mount $stale" >&2
+	fi
+	rmdir "$stale" 2>/dev/null || true
+done
+
+APPLYTMPDIR="$( mktemp -t "beaver-apply-XXXXXXXX" -d )"
+mount -t tmpfs tmpfs "$APPLYTMPDIR" || true
+trap '
+	if mount | grep -q " on $APPLYTMPDIR "; then
+		umount -f "$APPLYTMPDIR" || echo "beaver-apply-configuration: WARNING: could not unmount $APPLYTMPDIR, left in place for next run to clear" >&2
+	fi
+	rm -fR "$APPLYTMPDIR" 2>/dev/null || true
+' EXIT
+
+mkdir -p "$APPLYTMPDIR/nginx/cert" /usr/local/etc/beaver/cert
+rsync -rltOoDv --delete --chmod=ug+rwX "/usr/local/etc/beaver/cert/" "$APPLYTMPDIR/nginx/cert/"
+echo "Using temp directory: $APPLYTMPDIR, waiting config on stdin..." >&2
+cat > "$APPLYTMPDIR/input-config.json"
+echo "Got input config, size: $(du -h "$APPLYTMPDIR/input-config.json" | cut -f1)" >&2
+/usr/local/bin/beaver -vvvv -i "$APPLYTMPDIR/input-config.json" -o "$APPLYTMPDIR" --home="/usr/local/etc/beaver" --httpsPort="$(sysrc -ni beaverd_port || echo 1001)"

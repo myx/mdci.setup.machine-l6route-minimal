@@ -1,0 +1,139 @@
+#!/bin/sh
+
+## common setup server
+myx.common setup/server --postfix-mta
+
+myx.common setup/console # root console enhancements
+
+## add beaver-utils group
+pw groupadd beaver-utils -q || true
+## /add beaver-utils group
+
+## setup deploy user
+test -z "$MDCI_USER" && echo 'ERROR: MDCI_USER not set!' >&2 && exit 1
+INTEGRATION_USER="$MDCI_USER"
+echo "INTEGRATION_USER: $INTEGRATION_USER"
+myx.common lib/installUserGroupMembership $INTEGRATION_USER beaver-utils
+mkdir -p /usr/local/l6route
+chown -R $INTEGRATION_USER:$INTEGRATION_USER /usr/local/l6route
+chmod -R 775 /usr/local/l6route
+# clean old entry
+myx.common lib/replaceLine /usr/local/etc/sudoers "^${INTEGRATION_USER}" ""
+## /setup deploy user
+
+
+## IPFW
+myx.common setup/ipfw-open --force
+## /IPFW
+
+
+## MAC_PORTACL
+sysrc -f /boot/loader.conf mac_portacl_load="YES"
+kldload -n mac_portacl
+myx.common lib/replaceLine /etc/sysctl.conf 'net.inet.ip.portrange.reservedlow' 'net.inet.ip.portrange.reservedlow=0'
+myx.common lib/replaceLine /etc/sysctl.conf 'net.inet.ip.portrange.reservedhigh' 'net.inet.ip.portrange.reservedhigh=0'
+myx.common lib/replaceLine /etc/sysctl.conf 'security.mac.portacl.port_high' 'security.mac.portacl.port_high=1023'
+myx.common lib/replaceLine /etc/sysctl.conf 'security.mac.portacl.suser_exempt' 'security.mac.portacl.suser_exempt=1'
+myx.common lib/replaceLine /etc/sysctl.conf 'security.mac.portacl.rules' 'security.mac.portacl.rules=uid:53:tcp:53,uid:53:udp:53,uid:53:tcp:953,uid:53:udp:953'
+## /MAC_PORTACL
+
+
+## Accept filters
+kldload -n accf_data > /dev/null 2>&1 || true
+myx.common lib/setLoaderConf accf_data_load '"YES"'
+kldload -n accf_dns > /dev/null 2>&1 || true
+myx.common lib/setLoaderConf accf_dns_load '"YES"'
+## /Accept filters
+
+
+## other
+sysrc gateway_enable=YES
+myx.common lib/replaceLine /etc/ssh/sshd_config "^Port *" "Port 27"
+
+myx.common lib/setLoaderConf autoboot_delay '"2"'
+
+myx.common lib/setLoaderConf ipfw_load '"yes"'
+myx.common lib/setLoaderConf ipfw_nat_load '"yes"'
+myx.common lib/setLoaderConf dummynet_load '"yes"'
+myx.common lib/setLoaderConf ipdivert_load '"yes"'
+myx.common lib/setLoaderConf if_tap_load '"yes"'
+myx.common lib/setLoaderConf carp_load '"yes"'
+
+myx.common lib/setSysctlConf kern.ipc.maxsockbuf --grow 1048576
+myx.common lib/setSysctlConf net.inet.tcp.sendbuf_max --grow 262144
+myx.common lib/setSysctlConf net.inet.tcp.recvbuf_max --grow 262144
+
+myx.common lib/setSysctlConf net.inet.tcp.sendbuf_auto 1
+myx.common lib/setSysctlConf net.inet.tcp.recvbuf_auto 1
+
+myx.common lib/setSysctlConf net.inet.tcp.keepinit --shrink 9500
+
+#myx.common lib/setSysctlConf net.inet.tcp.sendbuf_inc --grow 16384
+#myx.common lib/setSysctlConf net.inet.tcp.recvbuf_inc --grow 16384
+
+myx.common lib/setSysctlConf net.inet.tcp.sendbuf_inc --shrink 8192
+myx.common lib/setSysctlConf net.inet.tcp.recvbuf_inc --shrink 8192
+
+## myx.common lib/setSysctlConf net.inet.tcp.recvbuf_inc --grow 524288
+
+# myx.common lib/setLoaderConf cc_htcp_load '"YES"'
+# kldload -n cc_htcp > /dev/null 2>&1 || true
+# myx.common lib/setSysctlConf net.inet.tcp.cc.algorithm htcp
+
+# myx.common lib/setLoaderConf cc_cubic_load '"YES"'
+# kldload -n cc_cubic > /dev/null 2>&1 || true
+# myx.common lib/setSysctlConf net.inet.tcp.cc.algorithm cubic
+
+
+myx.common lib/setSysctlConf kern.maxfiles --grow 1500000
+myx.common lib/setSysctlConf kern.ipc.maxsockets --grow 1100000
+# myx.common lib/setSysctlConf kern.ipc.maxsockets --shrink 700000
+
+myx.common lib/setSysctlConf kern.ipc.soacceptqueue --grow 1024
+# myx.common lib/setSysctlConf kern.ipc.soacceptqueue --shrink 512
+# myx.common lib/setSysctlConf kern.ipc.soacceptqueue --grow 2048
+myx.common lib/setSysctlConf kern.ipc.somaxconn --grow 2048
+
+# https://calomel.org/freebsd_network_tuning.html
+myx.common lib/setSysctlConf net.inet.tcp.tso 0
+
+myx.common lib/setSysctlConf net.inet.tcp.drop_synfin 1
+myx.common lib/setSysctlConf net.inet.tcp.always_keepalive 0
+
+myx.common lib/setSysctlConf net.inet.tcp.maxtcptw --shrink 4096
+
+myx.common lib/setSysctlConf net.inet.tcp.msl --shrink 3000
+
+# defaults are 32/64Kb, shrink by 0.5 as many slow connections will eat all RAM
+myx.common lib/setSysctlConf net.inet.tcp.sendspace 16384
+myx.common lib/setSysctlConf net.inet.tcp.recvspace 32768
+
+# 16k sendspace takes 4*4k buffers = can handle up to 25k connections with 100k buffers using 400k*4352=415Mb of RAM
+# tune higher in production environments (fleet5 & fleet4)
+myx.common lib/setSysctlConf kern.ipc.nmbclusters --grow 300000
+myx.common lib/setSysctlConf kern.ipc.nmbjumbop --grow 150000
+
+myx.common lib/setSysctlConf net.inet.raw.maxdgram --grow 16384
+myx.common lib/setSysctlConf net.inet.raw.recvspace --grow 16384
+
+
+myx.common lib/setSysctlConf net.inet.ip.forwarding 1
+myx.common lib/setSysctlConf net.inet6.ip6.forwarding 1
+# myx.common lib/setSysctlConf net.inet.ip.fastforwarding 1
+
+myx.common lib/setSysctlConf net.link.ether.inet.garp_rexmit_count 3
+myx.common lib/setSysctlConf net.link.ether.inet.proxyall 1
+
+myx.common lib/setSysctlConf net.inet.carp.preempt 1
+# myx.common lib/setSysctlConf net.inet.carp.arpbalance 1
+myx.common lib/setSysctlConf net.inet.carp.senderr_demotion_factor 1
+myx.common lib/setSysctlConf net.inet.carp.ifdown_demotion_factor 90
+
+
+myx.common lib/setLoaderConf net.inet.tcp.tcbhashsize '"65536"'
+
+myx.common lib/setSysctlConf net.route.netisr_maxqlen 2048
+## /other
+
+service sysctl restart
+service sshd restart

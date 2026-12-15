@@ -1,0 +1,4 @@
+#!/bin/sh
+
+## Print TINC public key for the host
+l6route-public-key

@@ -1,0 +1,33 @@
+#!/bin/sh
+
+OP=${1:-reload}
+HASHFILE="/usr/local/etc/.l6route-nginx-binary-hash"
+MESSAGE=$({
+    if service nginx status; then
+        HASH=$(sha256sum /usr/local/sbin/nginx | cut -d' ' -f1)
+        HASHOLD=$(test -f ${HASHFILE} && cat ${HASHFILE} || echo -n '')
+        echo -n ${HASH} > ${HASHFILE}
+        if [ "${HASHOLD}" = "${HASH}" ]; then
+            service nginx "${OP}"
+        else
+            service nginx upgrade
+        fi
+    else
+        service nginx start
+    fi
+} 2>&1)
+RETVAL=$?
+MESSAGE=$(echo "${MESSAGE}" | sed -r -e 's/(\[warn\])/🟨\1/g' -e 's/(\[error\]|\[crit\]|\[alert\]|\[emerg\])/🟥\1/g')
+echo "${MESSAGE}"
+if [ "$RETVAL" != 0 ] || echo "$MESSAGE" | fgrep -q -e "[warn]" -e "[error]" -e "[crit]" -e "[alert]" -e "[emerg]"; then
+    LEN1=$(echo "${MESSAGE}" | wc -c)
+    TRUNCATED=$(echo "${MESSAGE}" | head -c39000)
+    LEN2=$(echo "${TRUNCATED}" | wc -c)
+    if [ "$LEN1" != "$LEN2" ]; then
+        TRUNCATED="${TRUNCATED}…"
+    fi
+    FROM="$(hostname):l6route-service-nginx:${OP}"
+    . /usr/local/etc/.mdci-monit-env
+    SLACK_TOKEN=${SLACK_TOKEN} SLACK_ALERT=${SLACK_ALERT} SLACK_DEBUG=${SLACK_DEBUG} /usr/local/bin/myx.common lib/notifySlack --alert --emoji ":meow_fire:" --user "${FROM}" --text "\`\`\`\n${TRUNCATED}\n\`\`\`"
+fi
+exit $RETVAL

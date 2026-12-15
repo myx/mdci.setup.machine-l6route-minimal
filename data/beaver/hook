@@ -1,0 +1,13 @@
+#!/bin/sh
+
+SRC="$1"
+
+test -x /usr/local/etc/beaver/hook.d/nginx.sh && /usr/local/etc/beaver/hook.d/nginx.sh "$SRC"
+test -x /usr/local/etc/beaver/hook.d/ipfw.sh && /usr/local/etc/beaver/hook.d/ipfw.sh "$SRC"
+test -x /usr/local/etc/beaver/hook.d/named.sh && /usr/local/etc/beaver/hook.d/named.sh "$SRC"
+test -x /usr/local/etc/beaver/hook.d/tincd.sh && /usr/local/etc/beaver/hook.d/tincd.sh "$SRC"
+test -x /usr/local/etc/beaver/hook.d/dhcpd.sh && /usr/local/etc/beaver/hook.d/dhcpd.sh "$SRC"
+test -x /usr/local/etc/beaver/hook.d/hosts.sh && /usr/local/etc/beaver/hook.d/hosts.sh "$SRC"
+test -x /usr/local/etc/beaver/hook.d/beaver-ssl.sh && /usr/local/etc/beaver/hook.d/beaver-ssl.sh "$SRC"
+
+# [ -z "`echo "$SRC" | egrep --regexp=/tmp/*`" ] || rm -rf "$SRC"

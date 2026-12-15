@@ -1,0 +1,24 @@
+#!/bin/sh
+
+MESSAGE=$({
+    if service tincd status; then
+        service tincd reload
+    else
+        service tincd start
+    fi
+} 2>&1)
+RETVAL=$?
+MESSAGE=$(echo "${MESSAGE}" | sed -r -e 's/(ERROR:)/🟥 \1/g')
+echo "${MESSAGE}"
+if [ "$RETVAL" != 0 ] || echo "$MESSAGE" | fgrep -q -e "ERROR:"; then
+    LEN1=$(echo "${MESSAGE}" | wc -c)
+    TRUNCATED=$(echo "${MESSAGE}" | head -c39000)
+    LEN2=$(echo "${TRUNCATED}" | wc -c)
+    if [ "$LEN1" != "$LEN2" ]; then
+        TRUNCATED="${TRUNCATED}…"
+    fi
+    FROM="$(hostname):l6route-service-tincd:restart"
+    . /usr/local/etc/.mdci-monit-env
+    SLACK_TOKEN=${SLACK_TOKEN} SLACK_ALERT=${SLACK_ALERT} SLACK_DEBUG=${SLACK_DEBUG} /usr/local/bin/myx.common lib/notifySlack --alert --emoji ":meow_fire:" --user "${FROM}" --text "\`\`\`\n${TRUNCATED}\n\`\`\`"
+fi
+exit $RETVAL
