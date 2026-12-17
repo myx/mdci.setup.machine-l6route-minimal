@@ -3,6 +3,7 @@
 echo "Setting ntpd.conf..." >&2
 sysrc ntpd_enable="${L6_NTPD_ENABLE:-YES}"
 sysrc ntpd_config="/usr/local/etc/ntp.conf"
+sysrc ntpd_oomprotect="YES"
 
 NTPD_PATH="${MDCI_FILES_PATH}/ntpd"
 

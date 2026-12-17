@@ -27,3 +27,10 @@ Maintainer notes. Users read `README.md`. How the packages compose: `../MAGIC.md
 
 - `0.prepare.txt` creates the group and puts `MDCI_USER` in it. The user itself comes from its account project.
 - The rule `%beaver-utils ALL=(ALL) NOPASSWD: /usr/local/sbin/beaver-*` ships in `setup.machine-l6route-full/data/sudoers.d/beaver-utils`.
+
+## Every monit `start program` closes the daemon's stdio
+
+- A `start program` in `monitrc-l6route.conf` runs as `/bin/sh -c '<service> start < /dev/null > /dev/null 2>&1'` with `with timeout 60 seconds`. The same form is used in `setup.machine-mdci`'s `monitrc-mdci.conf`.
+- Without the redirect, the started daemon keeps monit's output pipe open. Monit waits on the pipe, hits its 30 s exec timeout and kills the start, which can take the daemon with it. A restart loop follows, and monit's own log shows `failed to start (exit status -1) -- Program ... timed out after 30 s`.
+- The restart of a dead monit is `setup.feature-monit`'s `data/cron.d/monit-watchdog`, not this package's.
+- `monit summary` reports "the monit daemon is not running" when `set httpd` is absent from `monitrc`, whether monit runs or not. Read monit's state with `service monit status` and `/var/log/monit.log`.

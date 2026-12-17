@@ -2,6 +2,7 @@
 
 sysrc l6_tincd_enable="${L6_TINCD_ENABLE:-YES}" # actual enabling/disabling of tincd is inside the hook, it's based on this global setting
 sysrc tincd_cfg="tap-l6"
+sysrc tincd_oomprotect="YES"
 
 ## tinc.tap-l6 log
 touch /var/log/tinc.tap-l6.log
